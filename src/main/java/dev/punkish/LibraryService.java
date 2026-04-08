@@ -16,6 +16,9 @@ public class LibraryService {
     private final BorrowerDAO borrowerDAO;
     private final BookBorrowerDAO bookBorrowerDAO;
 
+    public Book selectedBook;
+    public Borrower selectedBorrower;
+
     private LibraryService() {
         //Initialize my Data Access Objects
         this.bookDAO = new BookDAO();
@@ -45,92 +48,57 @@ public class LibraryService {
         //Update book in DB
         bookDAO.updateBook(updated);
     }
-    public void deleteBookUI() {
-        IO.println("====== Book Deletion =======");
-        int input = Integer.parseInt(IO.readln("Enter the id of the book you'd like to delete: "));
-        Book book = bookDAO.getAllBooks().get(input);
+    public int deleteBook(int id) {
+        ArrayList<Book> books = bookDAO.getAllBooks();
+        Book bookToDelete = null;
 
-        if (book == null) {
-            System.err.println("Book id " + input + " not found");
-            return;
+        for (Book b : books) {
+            if (b.getId() == id) {
+                bookToDelete = b;
+                break;
+            }
         }
 
-        bookDAO.deleteBook(input);
+        if (bookToDelete == null) {
+            return 404;
+        }
+
+        bookDAO.deleteBook(id);
+        return 0;
     }
 
     //Borrower CRUD functions ----------------
-    public void addNewBorrowerUI() {
-        String newName = IO.readln("Enter the title of the book: ");
-        String newEmail = IO.readln("Enter the author of the book: ");
-
-        Borrower newBorrower = new Borrower(newName, newEmail);
+    public void addNewBorrower(String name, String email) {
+        Borrower newBorrower = new Borrower(name, email);
         borrowerDAO.addBorrower(newBorrower);
     }
-    public void listAllBorrowersUI() {
-        ArrayList<Borrower> borrowers = borrowerDAO.getAllBorrowers();
-
-        IO.println("==== Borrowers ====");
-        for (Borrower borrower : borrowers) {
-            IO.println(borrower);
-        }
-        IO.println("===================");
+    public ArrayList<Borrower> listAllBorrowers() {
+        return borrowerDAO.getAllBorrowers();
     }
-    public void updateBorrowerUI() {
-        int borrowerId = Integer.parseInt(IO.readln("Enter the borrower id you'd like to update: "));
-
-        Borrower borrower = borrowerDAO.getAllBorrowers().get(borrowerId);
-
-        if (borrower == null) {
-            System.err.println("Borrower id " + borrowerId + " not found");
-            return;
-        }
-
-        //List the information of the book
-        IO.println("====== Borrower Info =======");
-        IO.println("1. Name: " + borrower.getName());
-        IO.println("2. Email: " + borrower.getEmail());
-        IO.println("========================");
-        int input = Integer.parseInt(IO.readln("Enter the field you'd like to update: "));
-
-        //Validate the input field
-        while (input < 1 || input > 2) {
-            System.err.println("Please enter a valid identifier from the list above: ");
-            input = Integer.parseInt(IO.readln());
-        }
-
-        //Update information based on the inputted field
-        //No default because of the validation above
-        switch (input) {
-            case 1:
-                borrower.setName(IO.readln("Enter the new name: "));
-                break;
-            case 2:
-                borrower.setEmail(IO.readln("Enter the new email: "));
-                break;
-        }
-
-        //Update book in DB
+    public void updateBorrower(Borrower borrower) {
         borrowerDAO.updateBorrower(borrower);
     }
-    public void deleteBorrowerUI() {
-        IO.println("====== Borrower Deletion =======");
-        int input = Integer.parseInt(IO.readln("Enter the id of the borrower you'd like to delete: "));
-        Borrower borrower = borrowerDAO.getAllBorrowers().get(input);
+    public int deleteBorrower(int id) {
+        Borrower borrower = null;
+        ArrayList<Borrower> borrowers = borrowerDAO.getAllBorrowers();
 
-        if (borrower == null) {
-            System.err.println("Borrower id " + input + " not found");
-            return;
+        for (Borrower b : borrowers) {
+            if (b.getId() == id) {
+                borrower = b;
+                break;
+            }
         }
 
-        borrowerDAO.deleteBorrower(input);
+        if (borrower == null) {
+            return 404;
+        }
+
+        borrowerDAO.deleteBorrower(id);
+        return 0;
     }
 
     //Actual fun functions ----------------
-    public void borrowBookUI() {
-        IO.println("====== Borrow Book =======");
-        int bookId = Integer.parseInt(IO.readln("Enter the id of the book you'd like to borrow: "));
-        int borrowerId = Integer.parseInt(IO.readln("Enter your borrower id: "));
-
+    public int borrowBook(int bookId, int borrowerId) {
         //Validating that the book has copies available to borrow
         Book bookToBorrow = null;
 
@@ -143,14 +111,12 @@ public class LibraryService {
 
         //Ensuring the book exists
         if (bookToBorrow == null) {
-            System.err.println("Book id " + bookId + " not found");
-            return;
+            return 404;
         }
 
         //Ensuring the book has copies to borrow
         if (bookToBorrow.getAvailableCopies() <= 0) {
-            System.err.println("Book does not have any copies to borrow");
-            return;
+            return 400;
         }
 
         //Validating the borrower exists
@@ -164,39 +130,32 @@ public class LibraryService {
         }
 
         if (borrower == null) {
-            System.err.println("Borrower id " + borrowerId + " not found");
-            return;
+            return 404;
         }
 
         //Validating the borrower hasn't already borrowed the book
         BorrowedBook borrowed = bookBorrowerDAO.findBorrowedBook(bookId, borrowerId);
         if (borrowed != null && borrowed.getReturnDate() == null) {
-            System.err.println("You cannot borrow a book you've already checked out!");
-            return;
+            return 403;
         }
 
         bookBorrowerDAO.borrowBook(bookId, borrowerId);
+        return 0;
     }
-    public void returnBookUI() {
-        IO.println("====== Return Book =======");
-        int bookId = Integer.parseInt(IO.readln("Enter the id of the book you're returning: "));
-        int borrowerId = Integer.parseInt(IO.readln("Enter your borrower id: "));
+    public int returnBook(int bookId, int borrowerId) {
 
         //Ensuring the book has been checked out by that borrower
         if (bookBorrowerDAO.findBorrowedBook(bookId, borrowerId) == null) {
             System.err.println("Book checkout for that book under that user doesn't exist!");
-            return;
+            return 404;
         }
 
         bookBorrowerDAO.returnBook(bookId, borrowerId);
+        return 0;
     }
-    public void listAllBorrowedBooksUI() {
+    public ArrayList<BorrowedBook> listAllBorrowedBooks() {
         ArrayList<BorrowedBook> borrowedBooks = bookBorrowerDAO.getAllBooksExpanded();
 
-        IO.println("======= Borrowed Books =======");
-        for (BorrowedBook borrowedBook : borrowedBooks) {
-            System.out.println(borrowedBook);
-        }
-        IO.println("==============================");
+        return borrowedBooks;
     }
 }

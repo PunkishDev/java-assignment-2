@@ -26,26 +26,19 @@ public class StartMenu extends BaseFrame{
                 dispose();
             }
         });
-    }
-
-    private void addMenuBar() {
-        menuBar = new JMenuBar();
-        JMenu fileMenu = new JMenu("File");
-        JMenu helpMenu = new JMenu("Help");
-
-        JMenuItem exitMenuItem = new JMenuItem("Exit");
-        JMenuItem aboutMenuItem = new JMenuItem("About");
-
-        exitMenuItem.addActionListener(event -> {
-            System.exit(0);
+        borrowerManagementButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                new BorrowerMenu();
+                dispose();
+            }
         });
-
-        fileMenu.add(exitMenuItem);
-        helpMenu.add(aboutMenuItem);
-
-        menuBar.add(fileMenu);
-        menuBar.add(helpMenu);
-
-        setJMenuBar(menuBar);
+        returnBookButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                new ReturnMenu();
+                dispose();
+            }
+        });
     }
 }

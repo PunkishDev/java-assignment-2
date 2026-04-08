@@ -5,7 +5,6 @@ import dev.punkish.Models.Book;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
@@ -25,8 +24,6 @@ public class BookManagementForm extends BaseFrame{
 
     private DefaultTableModel booksModel;
 
-    private Book selectedBook;
-
     public BookManagementForm() {
         libraryService = LibraryService.getInstance();
 
@@ -36,11 +33,11 @@ public class BookManagementForm extends BaseFrame{
         refreshTable();
         addSelectionPopup();
 
-        selectedBook = null;
+        libraryService.selectedBook = null;
         submitButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (selectedBook == null) { //Same fields are used for the update and new books
+                if (libraryService.selectedBook == null) { //Same fields are used for the update and new books
                     if (!bookTitleText.getText().isBlank() && !bookAuthorText.getText().isBlank()) {
                         libraryService.addNewBook(
                                 bookTitleText.getText(),
@@ -48,13 +45,13 @@ public class BookManagementForm extends BaseFrame{
                                 Integer.parseInt(copiesAvailableSpin.getValue().toString())); //it returns an object, so I had to parse it to string then to int
                     }
                 } else {
-                    selectedBook.setTitle(bookTitleText.getText());
-                    selectedBook.setAuthor(bookAuthorText.getText());
-                    selectedBook.setAvailableCopies(Integer.parseInt(copiesAvailableSpin.getValue().toString()));
+                    libraryService.selectedBook.setTitle(bookTitleText.getText());
+                    libraryService.selectedBook.setAuthor(bookAuthorText.getText());
+                    libraryService.selectedBook.setAvailableCopies(Integer.parseInt(copiesAvailableSpin.getValue().toString()));
 
-                    libraryService.updateBook(selectedBook);
+                    libraryService.updateBook(libraryService.selectedBook);
 
-                    selectedBook = null;
+                    libraryService.selectedBook = null;
                     submitButton.setText("Add Book");
                 }
 
@@ -66,42 +63,6 @@ public class BookManagementForm extends BaseFrame{
         });
     }
 
-    private void addMenuBar() {
-        JMenuBar menuBar = new JMenuBar();
-
-        JMenu fileMenu = new JMenu("File");
-
-        JMenuItem mainMenuItem = new JMenuItem("Main Menu");
-        JMenuItem borrowerMenuItem = new JMenuItem("Borrowers");
-        JMenuItem returnBookItem = new JMenuItem("Return a Book");
-        JMenuItem borrowBookItem = new JMenuItem("Borrow a Book");
-
-        mainMenuItem.addActionListener(event -> {
-            new StartMenu();
-            dispose();
-        });
-        borrowerMenuItem.addActionListener(event -> {
-            new BorrowerMenu();
-            dispose();
-        });
-        returnBookItem.addActionListener(event -> {
-            new ReturnMenu();
-            dispose();
-        });
-        borrowBookItem.addActionListener(event -> {
-            new BorrowMenu();
-            dispose();
-        });
-
-        fileMenu.add(mainMenuItem);
-        fileMenu.add(borrowerMenuItem);
-        fileMenu.add(returnBookItem);
-        fileMenu.add(borrowBookItem);
-
-        menuBar.add(fileMenu);
-
-        setJMenuBar(menuBar);
-    }
     private void refreshTable() {
         String[] tableHeaders = {"Id", "Title", "Author", "Copies Available"};
         booksModel = new DefaultTableModel(tableHeaders, 0);
@@ -117,6 +78,7 @@ public class BookManagementForm extends BaseFrame{
         JPopupMenu selectionMenu = new JPopupMenu();
         JMenuItem updateBookItem = new JMenuItem("Update");
         JMenuItem borrowBookItem = new JMenuItem("Borrow");
+        JMenuItem deleteBookItem = new JMenuItem("Delete");
 
         updateBookItem.addActionListener(event -> {
            int id = Integer.parseInt(booksTable.getValueAt(booksTable.getSelectedRow(), 0).toString());
@@ -124,15 +86,44 @@ public class BookManagementForm extends BaseFrame{
            String author = booksTable.getValueAt(booksTable.getSelectedRow(), 2).toString();
            int copies = Integer.parseInt(booksTable.getValueAt(booksTable.getSelectedRow(), 3).toString());
 
-           selectedBook = new Book(id, title, author, copies);
+           libraryService.selectedBook = new Book(id, title, author, copies);
 
            submitButton.setText("Update Book");
-           bookTitleText.setText(selectedBook.getTitle());
-           bookAuthorText.setText(selectedBook.getAuthor());
-           copiesAvailableSpin.setValue(selectedBook.getAvailableCopies());
+           bookTitleText.setText(libraryService.selectedBook.getTitle());
+           bookAuthorText.setText(libraryService.selectedBook.getAuthor());
+           copiesAvailableSpin.setValue(libraryService.selectedBook.getAvailableCopies());
+        });
+        borrowBookItem.addActionListener(event -> {
+            int copies = Integer.parseInt(booksTable.getValueAt(booksTable.getSelectedRow(), 3).toString());
+
+            if (copies > 0) {
+                for (Book b : libraryService.listAllBooks()) {
+                    if (b.getId() == Integer.parseInt(booksTable.getValueAt(booksTable.getSelectedRow(), 0).toString())) {
+                        libraryService.selectedBook = b;
+                        break;
+                    }
+                }
+
+                if (libraryService.selectedBook != null) {
+                    new BorrowMenu();
+                    dispose();
+                }
+            }
+        });
+        deleteBookItem.addActionListener(event -> {
+           int id = Integer.parseInt(booksTable.getValueAt(booksTable.getSelectedRow(), 0).toString());
+
+           int code = libraryService.deleteBook(id);
+
+           if (code == 0) {
+               refreshTable();
+           }else {
+               IO.println("Could not delete: Error " + code);
+           }
         });
 
         selectionMenu.add(updateBookItem);
+        selectionMenu.add(deleteBookItem);
         selectionMenu.add(borrowBookItem);
 
         booksTable.addMouseListener(new MouseAdapter() {
